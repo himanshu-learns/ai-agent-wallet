@@ -1,292 +1,718 @@
-# AI Agent Wallet
+# Rulvo
 
-**A controlled spending wallet for AI agents.**
+<p align="center">
+  <img src="docs/images/rulvo-banner.png" alt="Rulvo Banner" width="100%" />
+</p>
 
-AI agents are becoming capable of taking actions on our behalf, including buying API credits, using cloud services, and paying for digital tools. But giving an agent unrestricted access to a payment method can be risky.
+<h3 align="center">
+  Financial control for autonomous AI agents.
+</h3>
 
-AI Agent Wallet is an early-stage project exploring how to give an agent a limited budget, restrict where it can spend, and review or block payment requests before money is spent.
+<p align="center">
+  Give AI agents the authority to act — without giving them unrestricted spending access.
+</p>
 
-> **Project status:** Early prototype / in active development. This is not a production-ready wallet or payment service. Authentication, per-user data ownership, and a complete security review are still unfinished.
+<p align="center">
+  <a href="https://ai-agent-wallet-ten.vercel.app">Live Demo</a> ·
+  <a href="https://github.com/himanshu-learns/ai-agent-wallet">GitHub Repository</a>
+</p>
 
-**Repository:** https://github.com/himanshu-learns/ai-agent-wallet
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript" />
+  <img src="https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase" />
+  <img src="https://img.shields.io/badge/Deployment-Vercel-black?logo=vercel" />
+</p>
 
 ---
 
-## At a glance
+## 1. Overview
 
-- **Problem:** AI agents may need to purchase tools or services, but unrestricted spending is hard to control and audit.
-- **Approach:** Give each agent a wallet balance, a maximum amount per transaction, a daily spending limit, and an allowed-merchant list.
-- **Main flow:** A payment request is checked against the configured rules. Eligible requests can be approved; requests that break a rule are rejected or blocked. The project also supports reviewing pending requests.
-- **Who it may help:** Developers and teams building AI agents that need bounded access to paid APIs, cloud services, or other approved digital services.
-- **Current stage:** Core wallet and transaction-control flows are being prototyped and tested. Secure multi-user access is the next major milestone.
+AI agents are becoming capable of performing complex tasks autonomously — writing code, calling APIs, deploying applications, and interacting with external services.
 
-## The problem I'm exploring
+But when an AI agent needs to purchase an API, use cloud infrastructure, or access a paid developer tool, it needs spending authority.
 
-AI agents can make useful decisions, but real-world actions need limits. If an agent can spend without guardrails, a bug, a poorly formed request, or an unexpected sequence of actions could create unwanted costs.
+Giving an autonomous agent unrestricted access to a payment method creates risks:
 
-Developers need answers to simple questions:
+- Unexpected spending due to bugs or repeated requests.
+- No clear limits on individual transactions.
+- Unrestricted access to merchants and services.
+- Limited visibility into agent spending decisions.
+- Difficulty controlling or revoking an agent's spending access.
 
-- How much money may this agent spend?
-- What is the maximum it may spend in one transaction?
-- How much may it spend in a day?
-- Which merchants or services may it use?
-- Can a human review a request before it is approved?
-- Can we see why a request was approved, rejected, or blocked?
+**Rulvo explores a controlled spending layer for autonomous AI agents.**
 
-AI Agent Wallet is an attempt to make these controls explicit and testable.
+It allows developers to configure wallet balances, spending limits, merchant permissions, and transaction approvals for individual agents.
 
-## How it is intended to work
+> **Project status:** Working MVP deployed on Vercel. Rulvo currently operates using a simulated wallet and transaction ledger. It does not process or transfer real money.
 
-1. **Create an agent** and configure its wallet balance, daily limit, transaction limit, and allowed merchants.
-2. **Submit a payment request** with a merchant and amount.
-3. **Check the rules:** agent status, merchant allow-list, transaction limit, available balance, and daily spending limit.
-4. **Make a decision:** reject a request that violates a rule, or allow an eligible request to proceed through the approval flow.
-5. **Record the result** so the application can display transaction status and the reason for the decision.
+---
 
-The key idea is that spending rules should be enforced on the server/database side, not only in the user interface.
+## 2. The Problem
 
-## Features implemented or prototyped
+Autonomous AI agents can make decisions and execute tasks, but their access to paid services needs boundaries.
 
-- Agent dashboard with wallet balance and spending information.
-- Agent configuration for balance, per-transaction limit, daily limit, active status, and allowed merchants.
-- Payment request and transaction history flows.
-- Approve and reject actions for transactions.
-- Server-side validation for malformed JSON and invalid transaction IDs in approve/reject API routes.
-- Atomic database approval function that locks the transaction and agent rows, checks important spending rules, updates the balance and daily spending, updates the transaction status, and writes an event to `transaction_events`.
-- Merchant allow-list and transaction-limit checks in the atomic approval function.
-- Database constraint requiring transaction amounts to be greater than zero.
-- Basic build and API input-validation checks have been run during development.
+Consider an AI coding agent working on a software project.
 
-These features are still part of an evolving prototype; they have not been independently audited or certified for handling real funds.
+It may need to:
 
-## Technology stack
+- Call an LLM API.
+- Deploy an application.
+- Use cloud infrastructure.
+- Purchase access to a developer service.
 
-| Area | Technology | Purpose |
-|---|---|---|
-| Frontend | Next.js 16, React 19, TypeScript | Dashboard and application/API routes |
-| Styling | Tailwind CSS 4 | UI styling |
-| Database | Supabase PostgreSQL | Agents, transactions, spending limits, and event records |
-| Backend access | Supabase JavaScript client | Read and write application data |
-| Transaction safety | PostgreSQL / PL/pgSQL RPC function | Perform approval checks and balance/status updates atomically |
-| Authentication (in progress) | Supabase Auth and `@supabase/ssr` | Planned sign-in and server-side session handling |
+Without spending restrictions, a bug or unexpected execution loop could create unnecessary costs.
 
-The repository also contains Prisma-related dependencies/configuration, but the wallet's current data access and atomic approval flow use Supabase/PostgreSQL.
+Developers need a reliable way to answer:
 
-## Architecture Overview
+- How much can an agent spend?
+- What is its maximum transaction amount?
+- What is its daily budget?
+- Which merchants are allowed?
+- Which transactions require human approval?
+- Can its spending access be paused or revoked?
 
-AI Agent Wallet follows a layered architecture: the user interacts with a Next.js dashboard, API routes handle requests, and Supabase/PostgreSQL stores data and enforces critical payment approval rules.
+Rulvo aims to make these permissions explicit, configurable, and observable.
+
+---
+
+## 3. The Solution
+
+Rulvo provides a controlled wallet and authorization layer for AI agents.
+
+Each agent receives its own configured wallet balance and spending policies.
+
+Before a payment request is processed, Rulvo validates the request against the agent's permissions and spending rules.
+
+> **An AI agent should have the authority to act, not unrestricted access to spend.**
+
+---
+
+## 4. Product Screenshots
+
+<!--
+IMAGE 1: PRODUCT BANNER
+
+Upload your banner here:
+docs/images/rulvo-banner.png
+
+Recommended: Wide 16:9 product banner.
+-->
+
+<!--
+IMAGE 2: LOGIN PAGE
+
+Upload:
+docs/images/login-page.png
+
+Take a screenshot of the Rulvo sign-in page.
+-->
+
+### Authentication
+
+![Rulvo Login Page](docs/images/login-page.png)
+
+<!--
+IMAGE 3: MAIN DASHBOARD
+
+Upload:
+docs/images/dashboard.png
+
+Show the complete dashboard with overview,
+wallet information, agent list and activity.
+Hide personal information and API keys.
+-->
+
+### Dashboard
+
+![Rulvo Dashboard](docs/images/dashboard.png)
+
+<!--
+IMAGE 4: CREATE AGENT
+
+Upload:
+docs/images/create-agent.png
+
+Show balance, daily limit, transaction limit
+and allowed merchants.
+-->
+
+### Agent Creation
+
+![Create Agent](docs/images/create-agent.png)
+
+<!--
+IMAGE 5: AGENT DETAILS
+
+Upload:
+docs/images/agent-details.png
+
+Show agent configuration, balance,
+spending limits and active/paused status.
+-->
+
+### Agent Management
+
+![Agent Management](docs/images/agent-details.png)
+
+<!--
+IMAGE 6: TRANSACTION HISTORY
+
+Upload:
+docs/images/transaction-history.png
+
+Show transaction records, merchant,
+amount and transaction status.
+-->
+
+### Transaction History
+
+![Transaction History](docs/images/transaction-history.png)
+
+<!--
+IMAGE 7: APPROVAL FLOW
+
+Upload:
+docs/images/approval-flow.png
+
+Show pending transactions and
+Approve / Reject actions.
+-->
+
+### Human Approval
+
+![Transaction Approval](docs/images/approval-flow.png)
+
+---
+
+## 5. How Rulvo Works
+
+```mermaid
+flowchart TD
+    A["Create an AI Agent"] --> B["Configure Wallet"]
+    B --> C["Set Spending Policies"]
+    C --> D["Generate Agent API Key"]
+    D --> E["Agent Requests Payment"]
+    E --> F["Authenticate Agent"]
+    F --> G["Validate Spending Rules"]
+
+    G --> H{"Request Allowed?"}
+
+    H -->|No| I["Reject / Block Request"]
+    H -->|Yes| J{"Human Approval Required?"}
+
+    J -->|Yes| K["Pending Transaction"]
+    K --> L{"Human Decision"}
+    L -->|Approve| M["Process Transaction"]
+    L -->|Reject| N["Reject Transaction"]
+
+    J -->|No| M
+
+    M --> O["Update Wallet Ledger"]
+    O --> P["Record Transaction Event"]
+
+    I --> P
+    N --> P
+```
+
+### Workflow Explanation
+
+1. Create an agent.
+2. Configure its balance and spending policies.
+3. Generate an API key for agent authentication.
+4. The agent submits a payment request.
+5. Rulvo authenticates the agent and validates spending permissions.
+6. Eligible requests follow the configured approval flow.
+7. Transaction outcomes are recorded in the database.
+
+---
+
+## 6. Core Features
+
+### Agent Management
+
+- Create and manage AI agents.
+- Configure individual wallet balances.
+- Set daily spending limits.
+- Set per-transaction limits.
+- Define allowed merchants.
+- Pause and activate agents.
+
+### Spending Control
+
+- Authenticated agent payment requests.
+- Merchant allow-list enforcement.
+- Transaction-limit enforcement.
+- Daily spending-limit enforcement.
+- Available-balance validation.
+- Pending transaction review.
+- Approve and reject actions.
+- Atomic database payment processing.
+
+### API Key Management
+
+- Generate agent API keys.
+- Store API keys as SHA-256 hashes.
+- Rotate existing API keys.
+- Revoke API keys.
+- Reject requests using old or revoked keys.
+
+### Authentication and Security
+
+- Supabase email authentication.
+- Protected application dashboard.
+- Per-user agent ownership.
+- Row Level Security policies.
+- Server-side authorization checks.
+- Rate limiting for key-management operations.
+- Idempotency support for payment requests.
+- Transaction event records.
+
+---
+
+## 7. System Architecture
+
+Rulvo follows a layered architecture:
+
+1. Presentation Layer — Next.js and React dashboard.
+2. Application Layer — Next.js API routes and authorization logic.
+3. Authentication Layer — Supabase Auth and agent API-key authentication.
+4. Database Layer — Supabase PostgreSQL.
+5. Transaction Layer — Atomic database operations and spending-rule enforcement.
+
+### High-Level Architecture
 
 ```mermaid
 flowchart TB
-    USER(["👤 Developer / User"])
+    USER["Developer / Account Owner"]
+    AGENT["Autonomous AI Agent"]
 
-    subgraph FRONTEND["01 · Presentation Layer"]
-        direction TB
-        UI["AI Agent Wallet Dashboard"]
-        REACT["React 19 · TypeScript"]
-        UI --- REACT
+    subgraph FRONTEND["PRESENTATION LAYER"]
+        LOGIN["Login / Signup"]
+        DASHBOARD["Rulvo Dashboard"]
+        UI["Agent Management & Transaction UI"]
+
+        LOGIN --> DASHBOARD
+        DASHBOARD --> UI
     end
 
-    subgraph BACKEND["02 · Application Layer — Next.js"]
-        direction TB
-        API["API Routes"]
-        AGENT_API["Agents API"]
-        PAYMENT_API["Payments API"]
-        APPROVE_API["Approve API"]
-        REJECT_API["Reject API"]
-        VALIDATION["Input Validation<br/>JSON · IDs · Error Handling"]
-
-        API --> AGENT_API
-        API --> PAYMENT_API
-        API --> APPROVE_API
-        API --> REJECT_API
-
-        AGENT_API --> VALIDATION
-        PAYMENT_API --> VALIDATION
-        APPROVE_API --> VALIDATION
-        REJECT_API --> VALIDATION
+    subgraph BACKEND["APPLICATION LAYER — NEXT.JS"]
+        AUTH["Authentication & Session Handling"]
+        AGENT_API["Agent Management API"]
+        PAYMENT_API["Agent Payment API"]
+        DASH_API["Dashboard Payment API"]
+        APPROVAL_API["Approve / Reject API"]
+        KEY_API["API Key Rotation / Revocation"]
+        VALIDATION["Server-side Validation & Authorization"]
     end
 
-    subgraph SUPABASE["03 · Data & Transaction Layer — Supabase"]
-        direction TB
-        CLIENT["Supabase JavaScript Client"]
-
-        subgraph DATABASE["PostgreSQL Database"]
-            direction TB
-            RPC["Atomic Approval Function<br/>approve_transaction_atomic()"]
-
-            subgraph TABLES["Database Tables"]
-                direction LR
-                AGENTS[("agents")]
-                TRANSACTIONS[("transactions")]
-                EVENTS[("transaction_events")]
-            end
-        end
-
-        RPC -->|"Checks and updates"| AGENTS
-        RPC -->|"Updates status"| TRANSACTIONS
-        RPC -->|"Records events"| EVENTS
+    subgraph DATABASE["DATA LAYER — SUPABASE"]
+        AUTH_DB["Supabase Auth"]
+        AGENTS[("agents")]
+        TRANSACTIONS[("transactions")]
+        EVENTS[("transaction_events")]
+        RATE_LIMITS[("rate_limit_buckets")]
     end
 
-    USER --> UI
-    UI -->|"HTTP requests"| API
-    VALIDATION --> CLIENT
-    CLIENT -->|"Read / Write"| TABLES
-    APPROVE_API -->|"Calls database function"| RPC
-
-    subgraph FUTURE["04 · Planned Security Layer — Not Yet Complete"]
-        direction LR
-        AUTH["Supabase Auth<br/>Login / Signup"]
-        OWNERSHIP["User Ownership<br/>Agents & Transactions"]
-        RLS["Row Level Security<br/>RLS Policies"]
-        AUTH --> OWNERSHIP --> RLS
+    subgraph TRANSACTION["TRANSACTION CONTROL LAYER"]
+        RULES["Spending Rule Validation"]
+        RPC["Atomic Payment Processing"]
+        AUDIT["Transaction Event Recording"]
     end
 
-    FUTURE -.->|"Next implementation milestone"| BACKEND
+    USER --> LOGIN
+    USER --> DASHBOARD
+    AGENT -->|"Agent API Key"| PAYMENT_API
 
-    classDef user fill:#334155,stroke:#64748b,color:#ffffff,stroke-width:2px
-    classDef frontend fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px
-    classDef backend fill:#d1fae5,stroke:#059669,color:#064e3b,stroke-width:1.5px
-    classDef database fill:#ede9fe,stroke:#7c3aed,color:#4c1d95,stroke-width:1.5px
-    classDef security fill:#fff7ed,stroke:#ea580c,color:#9a3412,stroke-width:1.5px
+    UI --> AGENT_API
+    UI --> DASH_API
+    UI --> APPROVAL_API
+    UI --> KEY_API
 
-    class USER user
-    class UI,REACT frontend
-    class API,AGENT_API,PAYMENT_API,APPROVE_API,REJECT_API,VALIDATION,CLIENT backend
-    class RPC,AGENTS,TRANSACTIONS,EVENTS database
-    class AUTH,OWNERSHIP,RLS security
+    LOGIN --> AUTH
+    AUTH --> AUTH_DB
 
-    style FRONTEND fill:#eff6ff,stroke:#2563eb,stroke-width:2px
-    style BACKEND fill:#ecfdf5,stroke:#059669,stroke-width:2px
-    style SUPABASE fill:#f5f3ff,stroke:#7c3aed,stroke-width:2px
-    style DATABASE fill:#faf5ff,stroke:#8b5cf6,stroke-width:1px
-    style TABLES fill:#ffffff,stroke:#a78bfa,stroke-width:1px
-    style FUTURE fill:#fff7ed,stroke:#ea580c,stroke-width:2px,stroke-dasharray:5 5
+    AGENT_API --> VALIDATION
+    PAYMENT_API --> VALIDATION
+    DASH_API --> VALIDATION
+    APPROVAL_API --> VALIDATION
+    KEY_API --> VALIDATION
 
-    linkStyle default stroke:#64748b,stroke-width:1.5px
+    VALIDATION --> AGENTS
+    VALIDATION --> TRANSACTIONS
+    VALIDATION --> RATE_LIMITS
+
+    PAYMENT_API --> RULES
+    DASH_API --> RULES
+    APPROVAL_API --> RULES
+
+    RULES --> RPC
+    RPC --> AGENTS
+    RPC --> TRANSACTIONS
+    RPC --> AUDIT
+    AUDIT --> EVENTS
 ```
 
-### How to read this architecture
+### Architecture Responsibilities
 
-| Layer | Responsibility |
+| Component | Responsibility |
 |---|---|
-| Presentation | Displays agent balances, spending limits, payment requests, and transaction status. |
-| Application | Next.js API routes process agent, payment, approval, and rejection requests. |
-| Data access | The Supabase client connects application code to PostgreSQL. |
-| Transaction safety | The atomic approval function checks spending rules and coordinates transaction and balance updates. |
-| Planned security | Authentication, verified data ownership, and RLS need to be completed before production use. |
+| Next.js Frontend | User interface and dashboard |
+| Supabase Auth | User authentication and sessions |
+| Agent API | Agent management and configuration |
+| Payment API | Agent payment requests |
+| Authorization | Agent key verification and ownership checks |
+| PostgreSQL | Persistent application data |
+| Atomic RPC | Critical transaction processing |
+| Transaction Events | Transaction-related audit records |
+| Rate Limiting | Restrict repeated sensitive operations |
 
-### Important database relationships
+### Payment Authorization Flow
 
-- `agents` stores agent configuration, balance, spending limits, allowed merchants, and API keys.
-- `transactions.agent_id` references `agents.id`, connecting each transaction to its agent.
-- `transaction_events` records approval success and failure events.
-- The atomic approval function uses database row locks to help prevent conflicting concurrent approvals.
+```mermaid
+flowchart TD
+    A["Agent Payment Request"] --> B["Read Agent API Key"]
+    B --> C["Hash and Verify API Key"]
+    C --> D{"Valid Key?"}
 
-> **Current status:** The core wallet prototype and atomic approval flow have been implemented and tested along selected paths. Login/signup, per-user ownership, and complete API authorization are not yet finished. The planned security layer in this diagram represents future work, not existing protection.
+    D -->|No| E["401 Unauthorized"]
+    D -->|Yes| F["Load Agent Configuration"]
 
-## Local development
+    F --> G{"Agent Active?"}
+    G -->|No| H["Reject Request"]
+    G -->|Yes| I{"Merchant Allowed?"}
+
+    I -->|No| J["Block Merchant"]
+    I -->|Yes| K{"Transaction Limit Valid?"}
+
+    K -->|No| L["Reject Request"]
+    K -->|Yes| M{"Daily Limit and Balance Valid?"}
+
+    M -->|No| N["Reject Request"]
+    M -->|Yes| O["Atomic Transaction Processing"]
+
+    O --> P["Update Balance and Spending"]
+    P --> Q["Update Transaction Status"]
+    Q --> R["Record Transaction Event"]
+```
+
+---
+
+## 8. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Next.js 16 | Full-stack application framework |
+| React 19 | Interactive user interface |
+| TypeScript | Application type safety |
+| Tailwind CSS 4 | Styling and responsive design |
+| Supabase Auth | Authentication |
+| Supabase PostgreSQL | Database |
+| PostgreSQL / PL/pgSQL | Atomic transaction operations |
+| Supabase JavaScript Client | Database integration |
+| Vercel | Deployment and hosting |
+
+---
+
+## 9. Database Design
+
+Rulvo uses Supabase PostgreSQL for persistent application data.
+
+### Main Tables
+
+| Table | Description |
+|---|---|
+| `agents` | Agent configuration, balance, limits, ownership and API-key hashes |
+| `transactions` | Payment requests and transaction status |
+| `transaction_events` | Transaction-related event records |
+| `rate_limit_buckets` | Rate-limit tracking |
+
+### Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    AUTH_USERS ||--o{ AGENTS : owns
+    AGENTS ||--o{ TRANSACTIONS : has
+    TRANSACTIONS ||--o{ TRANSACTION_EVENTS : records
+
+    AUTH_USERS {
+        uuid id PK
+        string email
+    }
+
+    AGENTS {
+        uuid id PK
+        uuid user_id FK
+        string name
+        numeric balance
+        numeric daily_limit
+        numeric transaction_limit
+        boolean active
+        numeric spent_today
+        jsonb allowed_merchants
+        string api_key_hash
+        timestamp created_at
+    }
+
+    TRANSACTIONS {
+        uuid id PK
+        uuid agent_id FK
+        string merchant
+        numeric amount
+        string status
+        string reason
+        timestamp created_at
+    }
+
+    TRANSACTION_EVENTS {
+        uuid id PK
+        uuid transaction_id FK
+        string event_type
+        timestamp created_at
+    }
+```
+
+> This is a conceptual overview. Refer to the actual Supabase migrations for the authoritative database schema.
+
+---
+
+## 10. API Overview
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/agents` | Retrieve agents |
+| POST | `/api/agents` | Create an agent |
+| POST | `/api/agents/toggle` | Pause or activate an agent |
+| POST | `/api/agents/rotate-key` | Rotate an agent API key |
+| POST | `/api/agents/revoke-key` | Revoke an agent API key |
+| GET | `/api/transactions` | Retrieve transaction history |
+| POST | `/api/payments` | Submit an agent payment request |
+| POST | `/api/dashboard-payments` | Submit a dashboard payment request |
+| POST | `/api/approve` | Approve a pending transaction |
+| POST | `/api/reject` | Reject a pending transaction |
+
+### Example Agent Payment Request
+
+```http
+POST /api/payments
+Content-Type: application/json
+x-agent-api-key: YOUR_AGENT_API_KEY
+```
+
+```json
+{
+  "merchant": "OpenAI API",
+  "amount": 10
+}
+```
+
+The server authenticates the agent and evaluates its spending policies before processing the request.
+
+> This example represents a simulated wallet transaction. It does not make a real payment to OpenAI or any other merchant.
+
+---
+
+## 11. Security
+
+Security is a core design consideration for Rulvo.
+
+Current security mechanisms include:
+
+- Supabase email authentication.
+- Per-user agent ownership.
+- Row Level Security on application tables.
+- Server-side authorization checks.
+- SHA-256 hashed agent API keys.
+- API-key rotation and revocation.
+- Rate limiting for sensitive key-management operations.
+- Atomic database transaction processing.
+- Input validation and database constraints.
+- Idempotency support for payment requests.
+
+### Security Disclaimer
+
+Rulvo is an early-stage MVP and has not undergone an independent security audit.
+
+It should not be used for real financial transactions or production payment credentials.
+
+---
+
+## 12. Local Development
 
 ### Prerequisites
 
-- Node.js and npm
+- Node.js
+- npm
+- Git
 - A Supabase project
-- Access to the repository
 
-### Setup
+### Clone the Repository
 
 ```bash
 git clone https://github.com/himanshu-learns/ai-agent-wallet.git
+
 cd ai-agent-wallet/frontend
+```
+
+### Install Dependencies
+
+```bash
 npm install
 ```
 
-Create `frontend/.env.local` with the public Supabase project URL and publishable key:
+### Environment Variables
+
+Create a `.env.local` file inside the `frontend` directory.
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_URL=YOUR_SUPABASE_PROJECT_URL
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+SUPABASE_SECRET_KEY=YOUR_SUPABASE_SECRET_KEY
 ```
 
-Replace the placeholders with values from your own Supabase project. Do not commit `.env.local`, database passwords, service-role keys, or other secrets.
+Replace the placeholders with your own Supabase credentials.
 
-Start the development server:
+**Important:**
+
+- Never commit `.env.local` to Git.
+- Never expose `SUPABASE_SECRET_KEY` to client-side code.
+- Keep all server-side secrets private.
+- Do not publish agent API keys.
+
+### Start the Development Server
 
 ```bash
 npm run dev
 ```
 
-Then open the local URL printed by Next.js, usually `http://localhost:3000`.
+Open:
 
-> **Database setup:** The application expects the required Supabase tables, the `approve_transaction_atomic` database function, and the transaction amount constraint to exist. Review the SQL migrations under `supabase/migrations` and apply them to your own project deliberately. Do not run migrations against a database containing data you cannot restore.
+```text
+http://localhost:3000
+```
 
-## Validation performed so far
+### Production Build
 
-During development, the following checks have succeeded:
+```bash
+npm run build
+```
 
-- `npm run build`
-- `npx tsc --noEmit`
-- `git diff --check`
-- Approve/reject API checks for invalid IDs, malformed JSON, and nonexistent transaction IDs
-- A rollback-wrapped database test confirming the atomic approval function rejects a payment that exceeds the agent's transaction limit
-- Verification that the database rejects zero and negative transaction amounts
+---
 
-These checks validate specific development paths; they are not a full security, concurrency, or end-to-end test suite.
+## 13. Deployment
 
-## Current development status
+Rulvo is deployed using Vercel.
 
-### Completed / verified
+| Setting | Value |
+|---|---|
+| Framework | Next.js |
+| Root Directory | `frontend` |
+| Hosting | Vercel |
+| Database | Supabase |
+| Authentication | Supabase Auth |
 
-- Core agent and transaction dashboard flows exist.
-- Approve/reject API input validation and error handling have been added.
-- Atomic approval logic checks the agent's active status, merchant allow-list, transaction limit, available balance, and daily limit.
-- Approval logic updates balance, daily spending, and transaction status within the database function and records success/failure events.
-- A positive-amount database constraint is installed and verified.
-- A production build and several targeted validation checks passed.
+### Deployment Steps
 
-### In progress / not complete
+1. Import the GitHub repository into Vercel.
+2. Set the Root Directory to `frontend`.
+3. Configure the required environment variables.
+4. Deploy the project.
+5. Add the production domain to Supabase Authentication URL Configuration.
+6. Verify login, signup, and application workflows on the production URL.
 
-- Supabase Auth email provider is enabled in the Supabase project.
-- A Supabase browser client, server client, and Next.js `proxy.ts` session-refresh setup have been started locally.
-- **Login/signup has not been completed or verified.**
-- **Sensitive API routes are not yet fully protected by authenticated-user checks.**
-- **Per-user ownership has not been implemented.** The current `agents` table has no `user_id`; transactions connect to agents through `agent_id` only.
-- Existing database data includes 2 agents and 13 transactions, but their real owner has not been confirmed. These records must not be assigned to a user by guesswork.
-- A safe, restorable database backup/export has not yet been completed.
+---
 
-### Known security work before any real use
+## 14. Current Status and Limitations
 
-- Require and verify a valid Supabase session on every sensitive API route.
-- Add a verified ownership model for agents and ensure transactions are accessible only through an agent owned by the signed-in user.
-- Review and configure PostgreSQL Row Level Security (RLS) policies and database privileges.
-- Stop exposing agent `api_key` values in ordinary dashboard/API responses; rotate any keys that should be treated as secrets.
-- Ensure secrets and database credentials are never exposed to browser code or committed to Git.
-- Add tests for unauthenticated access, cross-user access, race conditions, limit enforcement, and balance consistency.
-- Review authorization for the database RPC function and its grants before production use.
+### Implemented
 
-**Until these items are completed and reviewed, use only test data and do not connect real payment methods or real funds.**
+- Agent management dashboard.
+- Simulated wallet and transaction ledger.
+- Configurable spending limits.
+- Merchant allow-list.
+- Agent API-key authentication.
+- API-key rotation and revocation.
+- User authentication and ownership.
+- Transaction approval and rejection.
+- Atomic payment processing.
+- Rate limiting for key-management operations.
+- Production deployment on Vercel.
 
-## Roadmap
+### Limitations
 
-1. Finish Supabase Auth sign-up, sign-in, sign-out, and session handling.
-2. Create a safe ownership migration plan for existing records; preserve and quarantine records whose owner is unknown.
-3. Protect all sensitive API routes with server-side authentication and ownership checks.
-4. Configure RLS and least-privilege database access; remove secret API keys from public responses.
-5. Build an automated test suite for approval rules, concurrency, invalid requests, and cross-user access.
-6. Improve the interface with clear explanations for blocked/approved requests and an audit timeline.
-7. Add product validation with developers building AI agents: learn which spending controls they need most and whether this workflow solves a real, frequent problem.
-8. Consider future capabilities such as budgets by project, alerts, configurable approval policies, spend analytics, key rotation, and integrations with agent frameworks—only after the core safety model is reliable.
+- No real-money settlement.
+- No integration with banking or payment networks.
+- No independent security audit.
+- No claim of production-grade financial authorization.
+- Agent framework integrations are not yet part of the current MVP.
 
-## Product direction
+---
 
-The long-term direction is to explore a **spending-control layer for AI agents**: a developer should be able to grant an agent limited permission to spend, restrict where it can spend, inspect each decision, and revoke access when needed.
+## 15. Roadmap
 
-The prototype is an experiment toward that direction, not yet evidence that the product is production-ready or that market demand has been validated.
+- [ ] More flexible spending policies.
+- [ ] Project-level and task-level budgets.
+- [ ] Configurable human approval policies.
+- [ ] Improved transaction audit timeline.
+- [ ] Spending analytics and reporting.
+- [ ] Notifications for unusual spending activity.
+- [ ] SDKs for agent developers.
+- [ ] Integrations with autonomous agent frameworks.
+- [ ] Research real payment infrastructure integrations.
 
-## Contributing / feedback
+---
 
-Feedback is welcome, especially from developers building AI agents that interact with paid APIs or cloud services. Helpful feedback includes which spending controls are essential, where human approval is necessary, and what would make this useful in a real workflow.
+## 16. Product Vision
 
-## Disclaimer
+The long-term vision behind Rulvo is to explore a spending-authorization layer for autonomous AI agents.
 
-This project is an experimental software prototype for learning and product validation. It is not a bank, payment processor, financial account, or production-grade security product. Do not use it to manage real money or production credentials.
+As AI agents become capable of performing increasingly complex tasks independently, they will need controlled access to paid services and resources.
+
+Rulvo aims to make that access:
+
+- Limited by explicit spending policies.
+- Restricted to approved merchants.
+- Observable through transaction records.
+- Governed by human approval where required.
+- Revocable whenever necessary.
+
+**The goal is not to stop autonomous agents from acting. It is to make their actions controlled, observable, and accountable.**
+
+---
+
+## 17. Contributing and Feedback
+
+Feedback and contributions are welcome.
+
+If you are building AI agents, developer tools, or autonomous workflows, feedback is especially useful around:
+
+- Agent spending limits.
+- Merchant authorization.
+- Human approval workflows.
+- Transaction monitoring.
+- Developer integrations.
+
+Feel free to open an issue or submit a pull request.
+
+---
+
+## 18. Disclaimer
+
+Rulvo is an experimental software project for learning, development, and product validation.
+
+It is not a bank, payment processor, financial institution, or production-grade financial security product.
+
+The current wallet and payment workflows use a simulated balance and transaction ledger. No real funds are transferred or settled.
+
+Do not use Rulvo to manage real money or production financial credentials.
+
+---
+
+<p align="center">
+  Built to explore safer spending permissions for autonomous AI agents.
+</p>
+
+<p align="center">
+  <strong>Rulvo</strong>
+</p>
